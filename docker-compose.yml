@@ -53,6 +53,49 @@ services:
       - unidorm-dev
       - ttok-ttok-prod
 
+  # 서버 전체의 CPU, 메모리, 디스크 지표.
+  # monitoring 네트워크에서 node-exporter, cadvisor라는 이름은 unidorm 수집기가 이미 쓰고 있어 서비스 이름에 appcenter-를 붙인다.
+  # 두 수집기 모두 Prometheus만 접근하면 되므로 ports를 열지 않는다.
+  appcenter-node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.8.1
+    container_name: appcenter-node-exporter
+    hostname: appcenter-server
+    command:
+      - '--path.rootfs=/host'
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      # 컨테이너 네트워크에서는 서버가 아닌 컨테이너 자신의 값이 나오므로 끈다.
+      - '--no-collector.netdev'
+      - '--no-collector.netstat'
+      - '--no-collector.sockstat'
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 128m
+    restart: unless-stopped
+    networks:
+      - monitoring
+
+  # 컨테이너별 CPU, 메모리, 디스크, 네트워크 지표
+  appcenter-cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: appcenter-cadvisor
+    command:
+      - '--docker_only=true'
+      - '--housekeeping_interval=30s'
+      # 컨테이너 라벨을 모두 붙이면 응답이 수십 MB가 되므로 compose 프로젝트 이름만 남긴다.
+      - '--store_container_labels=false'
+      - '--whitelisted_container_labels=com.docker.compose.project'
+      - '--disable_metrics=advtcp,cpu_topology,cpuset,diskIO,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp'
+    volumes:
+      - /:/rootfs:ro,rslave
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    mem_limit: 512m
+    restart: unless-stopped
+    networks:
+      - monitoring
+
 networks:
   monitoring:
     driver: bridge
