@@ -71,3 +71,4 @@ jobs:
             echo "GRAFANA_ADMIN_PASSWORD=${{ secrets.GRAFANA_ADMIN_PASSWORD }}" >> .env
             
             docker-compose up -d grafana
+            docker-compose up -d appcenter-node-exporter appcenter-cadvisor
